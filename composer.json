@@ -43,6 +43,9 @@
         },
         "classmap": [
             "app/commands/"
+        ],
+        "files": [
+            "app/helpers.php"
         ]
     },
     "autoload-dev": {

@@ -15,7 +15,9 @@
  */
 
 use App\Utils\Config;
+use App\Utils\Csrf;
 use App\Utils\DatabaseFactory;
+use App\Utils\Flash;
 use Dice\Dice;
 use flight\database\SimplePdo;
 use flight\debug\tracy\TracyExtensionLoader;
@@ -64,7 +66,7 @@ if (DatabaseFactory::isEnabled($config)) {
 }
 
 // ---------------------------------------------------------------------------
-// Session (flightphp/session)
+// Session (flightphp/session) + csrf
 // ---------------------------------------------------------------------------
 $sessionOptions = [
     'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
@@ -80,13 +82,30 @@ if (PHP_SAPI === 'cli') {
 }
 $session = new Session($sessionOptions);
 
+$csrf = new Csrf($session);
+$flash = new Flash($session);
+
 // ---------------------------------------------------------------------------
 // Vues PHP (app/views/)
 // ---------------------------------------------------------------------------
 $app->view()->set('csp_nonce', $nonce);
 $app->view()->set('app_env', $config->env());
 $app->view()->set('base_url', $config->baseUrl());
+$app->view()->set('csrf_token', $csrf->token());
 $app->view()->set('current_user', $session->get('user'));
+
+
+$app->map('renderPage', function (string $template, array $data = [], string $title = 'Parc Matériel') use ($app, $flash) {
+    $app->view()->set('flash_messages', $flash->getAll());
+    $app->view()->set('page_title', $title);
+    $app->render($template, $data, 'content');
+    $app->render('layouts/base');
+});
+
+$app->map('notFound', function () use ($app) {
+    $app->response()->status(404);
+    $app->renderPage('errors/404', [], '404 — Page introuvable');
+});
 
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)
